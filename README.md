@@ -313,7 +313,8 @@ events with the time to go, then `wrote out/embed/bursts.npz: (4410, 1024)`, abo
 embedded; labels and roles are never sent.
 
 **Run again**, it keeps the embeddings in `out/embed/` (`kept out/embed/bursts.npz: already embedded, no API calls
-made`) as long as they match `data/prepared/`; `--force` embeds again.
+made`) as long as they match `data/prepared/`; `--force` deletes them and embeds again. If a `--force` run stops
+partway, run `python embed/embed.py` (without `--force`) to resume it.
 
 ### Stage 3a: select, on the library
 

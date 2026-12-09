@@ -120,7 +120,11 @@ def main():
         sys.exit(f"{OUT} doesn't match {PREPARED}: rerun with --force to embed again")
     os.makedirs("out/embed", exist_ok=True)
     done = np.zeros((0, 1024), np.float32)
-    if os.path.exists(PART) and not a.force:
+    if a.force:                                  # start over; an interrupted --force run then resumes without --force
+        for p in (OUT, PART):
+            if os.path.exists(p):
+                os.remove(p)
+    elif os.path.exists(PART):
         done = np.load(PART)
         if len(done) > len(events):
             sys.exit(f"{PART} is longer than the prepared events: delete it and run again")
