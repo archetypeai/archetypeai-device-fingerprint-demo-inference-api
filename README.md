@@ -24,20 +24,18 @@
   from each of 138 consumer devices, recorded in an anechoic chamber. **The prepared events are committed**
   (`data/prepared/`, 71 MB), so you can skip the 2 GB download and start at Stage 2a.
 
-| Stage | What happens | Time |
-|---|---|---|
-| 0a | **download** WIDEFT from Zenodo (2.05 GB zip), check its md5 | ~5 min |
-| 0b | **extract** 30 bursts per capture from the zip, write SigMF | ~10 s |
-| 1a | **look** at them: counts, bursts, units of one model | ~20 s |
-| 1b | **data preflight**: counts, metadata, order, duplicates, clipping, lengths, signal | ~30 s |
-| 1c | **prepare** every event's samples and its role (library or test) into `data/prepared/` (committed) | ~10 s |
-| 2a | **event preflight**: every event against OmegaRF's rules, before any API call | ~5 s |
-| 2b | **embed** 4,410 events with OmegaRF (one per burst, 146 us each) | ~60 min |
-| 3a | **select** on the library: classifier and setting, by cross-validation; freeze them | ~5 min |
-| 3b | **test**, once: the frozen settings on the test bursts, against two references | ~1 min |
-| 3c | optional: figures, from burst to embedding, and how many bursts per device are needed | ~1 min |
-
-Stage 2b runs on the platform; its time depends on load. Measured on staging, December 2026.
+| Stage | What happens |
+|---|---|
+| 0a | **download** WIDEFT from Zenodo (2.05 GB zip), check its md5 |
+| 0b | **extract** 30 bursts per capture from the zip, write SigMF |
+| 1a | **look** at them: counts, bursts, units of one model |
+| 1b | **data preflight**: counts, metadata, order, duplicates, clipping, lengths, signal |
+| 1c | **prepare** every event's samples and its role (library or test) into `data/prepared/` (committed) |
+| 2a | **event preflight**: every event against OmegaRF's rules, before any API call |
+| 2b | **embed** 4,410 events with OmegaRF (one per burst, 146 us each) |
+| 3a | **select** on the library: classifier and setting, by cross-validation; freeze them |
+| 3b | **test**, once: the frozen settings on the test bursts, against two references |
+| 3c | optional: figures, from burst to embedding, and how many bursts per device are needed |
 
 ## The scenario
 
@@ -119,8 +117,8 @@ units. Stage 1a lists them; the largest is 8 AirPods earbuds (`Apple A2031/A2032
 
 ### What an event keeps, and why
 
-OmegaRF takes at most **8,192 complex samples per event**, and 4,096 embed three times faster (0.8 s an event on
-staging, against 2.7 s). From each burst, Stage 1c:
+OmegaRF takes at most **8,192 complex samples per event**, and 4,096 embed about three times faster. From each burst,
+Stage 1c:
 
 1. **Cuts 8,192 samples** (146 us at 56 MS/s) from 512 samples before the switch-on: the switch-on, where
    fingerprints are strongest, with a little noise before it.
@@ -166,8 +164,7 @@ cp .env.example .env               # then fill in ATAI_API_KEY
   check `env | grep ATAI`: a key meant for another deployment is set in the shell. `unset ATAI_API_KEY
   ATAI_API_ENDPOINT`, or run `env -u ATAI_API_KEY -u ATAI_API_ENDPOINT python ...`. Stage 2b prints the endpoint it uses
   first.
-- **OmegaRF is on staging** as of December 2026, so `.env.example` points there; use a staging key. Only Stage 2b needs
-  a key.
+- **Only Stage 2b needs a key.** Everything else runs offline.
 
 **Shortcut:** the prepared events are committed in `data/prepared/`. To skip the download and Stages 0a-1c, start at
 Stage 2a. Everything from Stage 2a on reads only `data/prepared/`; only Stage 1 needs the raw recordings.
@@ -290,10 +287,10 @@ what the Inference API would refuse or what would quietly mislead the model:
 - **Accepted, but wrong:** a TIME axis that isn't 1/sample rate (the model would read the wrong time scale), a
   missing centre frequency, 16-bit storage that loses the signal.
 - **Roles:** every capture has bursts in both the library and the test.
-- **INFO:** where the switch-on sits in each event, and Stage 2b's estimated time.
+- **INFO:** where the switch-on sits in each event, and how many requests Stage 2b will make.
 
 **Expect:** `10 PASS, 0 WARN, 0 FAIL, 3 INFO`. `--batch 40` shows a FAIL (over 32 events a request) and a WARN (a
-request that large has timed out on staging).
+request that large has timed out).
 
 ### Stage 2b: embed
 
@@ -303,13 +300,14 @@ python embed/embed.py
 
 - **Events:** one per burst, 4,410: `dtype` `cf32_le`, `shape` `[4096]`, one `TIME` axis (`unit` `s`, `scale`
   1/28 MHz = 35.7 ns), `labels.fc_hz` the receiver's centre frequency, `labels.bw_hz` 28 MHz.
-- **Requests:** 16 events each, one at a time.
+- **Requests:** 8 events each, one at a time. A request has about a minute: 16 events took most of it, and two requests
+  at once ran out of it (`504 query_timeout`).
 - **Interruptions:** progress is saved after every request (`out/embed/bursts.partial.npy`). If the connection drops,
   the script waits and retries once a minute for up to an hour; if it stops anyway, run it again and it picks up
   where it stopped.
 
 **Expect:** `147 captures -> 4410 events, 4096 complex samples at 28 MS/s (146 us each)`, a progress line every 320
-events with the time to go, then `wrote out/embed/bursts.npz: (4410, 1024)`, about 0.8 s per event. Both roles are
+events with the time to go, then `wrote out/embed/bursts.npz: (4410, 1024)`. Both roles are
 embedded; labels and roles are never sent.
 
 **Run again**, it keeps the embeddings in `out/embed/` (`kept out/embed/bursts.npz: already embedded, no API calls
@@ -398,7 +396,7 @@ device accuracy on the test, by library bursts per capture (frozen readouts):
 
 ## Results
 
-Staging, December 2026, `newton-omegarf:1.0-large`, one event per burst, linear probe.
+December 2026, `newton-omegarf:1.0-large`, one event per burst, linear probe.
 
 | | device (147) | unit (14 models) |
 |---|---|---|
@@ -413,6 +411,9 @@ Staging, December 2026, `newton-omegarf:1.0-large`, one event per burst, linear 
 |---|---|---|---|---|
 | OmegaRF, `device`, test | 45.7% | 62.7% | 75.0% | 79.8% |
 | spectrum + envelope, `device`, test | 34.8% | 46.9% | 56.2% | 64.5% |
+
+C=1 and C=10 are within half a point in Stage 3a, so a rerun can pick C=10; the test then lands within about 2
+points (one production run: 79.6% device, 87.4% unit).
 
 Reading it:
 - **Which device?** OmegaRF names one of 147 recordings from a single burst 4 times in 5, about 15 points ahead of

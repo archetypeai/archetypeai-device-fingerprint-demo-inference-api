@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stage 2b: embed every prepared burst with OmegaRF on the Inference API.
 
-    python embed/embed.py              # --batch 16; --force to embed again
+    python embed/embed.py              # --batch 8; --force to embed again
 
 One event is one burst's switch-on: 8,192 samples at 56 MS/s (146 us) from 512 samples before
 the switch-on, which WIDEFT places at sample 5,000 of every burst. The recordings are 56 MHz wide
@@ -109,7 +109,7 @@ def embed_all(events: list[dict], batch: int, done: np.ndarray) -> np.ndarray:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--batch", type=int, default=16, help=f"events per request (at most {api.MAX_EVENTS})")
+    ap.add_argument("--batch", type=int, default=8, help=f"events per request (at most {api.MAX_EVENTS})")
     ap.add_argument("--force", action="store_true", help="embed again even if out/embed/ already holds the result")
     a = ap.parse_args()
     events, d = build_events()

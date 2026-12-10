@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stage 2a: check the events Stage 2b would send, against OmegaRF's rules. Read-only, no API key.
 
-    python embed/preflight_events.py            # --batch 16, as Stage 2b
+    python embed/preflight_events.py            # --batch 8, as Stage 2b
 
 Builds the events with the same function Stage 2b uses (embed.build_events), then checks what the
 Inference API would refuse (400/413) or what would make a result misleading: samples per event
@@ -27,12 +27,11 @@ from embed.embed import FS, LEAD, N, N_RAW, build_events
 from report import Report
 
 MAX_BODY = 2 * 1024 * 1024
-SECONDS_PER_EVENT = 0.8              # measured on staging, December 2026, 4,096 samples, 16 events per request
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--batch", type=int, default=8)
     a = ap.parse_args()
     r = Report(f"Stage 2a: event preflight (--batch {a.batch})")
     events, d = build_events()
@@ -81,8 +80,8 @@ def main() -> int:
             f"{a.batch} > {api.MAX_EVENTS}: refused (400)")
     r.check(max(sizes) < MAX_BODY, "request body < 2 MiB", f"largest {max(sizes) / 1e6:.2f} MB of {MAX_BODY / 1e6:.2f}",
             f"largest {max(sizes) / 1e6:.2f} MB: refused before the model (413)")
-    if a.batch > 16:
-        r.add("WARN", "request time", f"{a.batch} events a request has timed out on staging (504); 16 has not")
+    if a.batch > 8:
+        r.add("WARN", "request time", f"{a.batch} events a request can exceed the model's time budget of about a minute (504); 8 has not")
 
     per = collections.Counter(zip(d["capture"], d["role"]))
     caps = sorted(set(d["capture"]))
@@ -91,8 +90,7 @@ def main() -> int:
     r.check(len(lib) == len(tst) == 1 and 0 not in lib | tst, "every capture in library and test",
             f"library {lib.pop()} and test {tst.pop()} bursts in each of {len(caps)} captures",
             f"uneven: library {sorted(lib)}, test {sorted(tst)}")
-    r.add("INFO", "Stage 2b estimate", f"{len(batches)} requests, about {len(events) * SECONDS_PER_EVENT / 60:.0f} min "
-          f"at {SECONDS_PER_EVENT} s an event")
+    r.add("INFO", "Stage 2b requests", f"{len(batches)} of up to {a.batch} events, one at a time")
     return r.finish()
 
 
