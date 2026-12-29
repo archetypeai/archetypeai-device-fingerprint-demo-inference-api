@@ -64,7 +64,7 @@ def iq_event(iq: np.ndarray, sample_rate_hz: float, center_hz: float) -> dict:
 def embed(events: list[dict], readout: str | dict = "mean", tries: int = 6) -> np.ndarray:
     """Embed up to MAX_EVENTS events; returns an (n, dim) float32 array. Retries 429/503/504."""
     assert 0 < len(events) <= MAX_EVENTS
-    body = json.dumps({"model": MODEL, "events": events, "readout": readout}).encode()
+    body = json.dumps({"model": MODEL, "inputs": [{"events": events}], "readout": readout}).encode()
     req = urllib.request.Request(
         endpoint() + "/inference/signals/embeddings", body,
         {"Authorization": f"Bearer {os.environ['ATAI_API_KEY']}", "Content-Type": "application/json"})

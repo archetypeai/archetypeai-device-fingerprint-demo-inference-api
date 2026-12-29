@@ -75,7 +75,7 @@ def main() -> int:
           f"(narrow Bluetooth bursts barely raise the full band; Stage 1b checks them per 1 MHz)")
 
     batches = [events[i:i + a.batch] for i in range(0, len(events), a.batch)]
-    sizes = [len(json.dumps({"model": api.MODEL, "events": b, "readout": "mean"})) for b in batches]
+    sizes = [len(json.dumps({"model": api.MODEL, "inputs": [{"events": b}], "readout": "mean"})) for b in batches]
     r.check(a.batch <= api.MAX_EVENTS, "events per request", f"{a.batch} of {api.MAX_EVENTS}",
             f"{a.batch} > {api.MAX_EVENTS}: refused (400)")
     r.check(max(sizes) < MAX_BODY, "request body < 2 MiB", f"largest {max(sizes) / 1e6:.2f} MB of {MAX_BODY / 1e6:.2f}",
