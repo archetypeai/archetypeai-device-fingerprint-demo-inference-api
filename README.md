@@ -450,7 +450,7 @@ Reading it:
 
 | Path | What it is |
 |---|---|
-| `omegarf_api.py` | stdlib client: `.env`, `iq_event()`, `embed()` with retries |
+| `omegarf_api.py` | `.env` and the call, on the official [`archetypeai`](https://github.com/archetypeai/python-client) client: `iq_event()`, `embed()` with retries |
 | `prep/download.py` | Stage 0a: the zip from Zenodo, in parallel ranges, md5-checked |
 | `prep/extract.py` | Stage 0b: zip → SigMF, one recording per capture; index paths; repeated bursts |
 | `prep/look.py` | Stage 1a: counts, bursts, units |

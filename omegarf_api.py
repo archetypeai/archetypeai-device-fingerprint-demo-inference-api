@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal stdlib-only client for OmegaRF on the Archetype AI Inference API.
+"""OmegaRF on the Archetype AI Inference API, on the official Python client.
 
 Auth and endpoint come from the environment, with a local .env loaded if present:
 ATAI_API_KEY, ATAI_API_ENDPOINT. One call, `embed(events)`, posts up to 32 RF events to
@@ -9,21 +9,15 @@ from __future__ import annotations
 
 import base64
 import json
-import ssl
 import os
-import time
-import urllib.error
-import urllib.request
 
-import certifi
 import numpy as np
+from archetypeai.api_client import ApiError, ArchetypeAI
 
-SSL = ssl.create_default_context(cafile=certifi.where())
 MODEL = "newton-omegarf:1.0-large"
 MAX_EVENTS = 32            # per request
 DEPTH = 24                # encoder blocks, for readout {"layers": {"blocks": [...]}}
 MAX_SAMPLES = 8192         # complex samples per event: 2 per patch token, 4,096 tokens at most
-RETRY = {429, 503, 504}
 
 
 def load_dotenv(path: str = ".env") -> None:
@@ -62,22 +56,18 @@ def iq_event(iq: np.ndarray, sample_rate_hz: float, center_hz: float) -> dict:
 
 
 def embed(events: list[dict], readout: str | dict = "mean", tries: int = 6) -> np.ndarray:
-    """Embed up to MAX_EVENTS events; returns an (n, dim) float32 array. Retries 429/503/504."""
+    """Embed up to MAX_EVENTS events; returns an (n, dim) float32 array.
+
+    Embedding is safe to repeat, so the client retries 408/429/5xx and lost connections with
+    backoff. What it gives up on is a RuntimeError; for a refusal it starts with "HTTP 4".
+    """
     assert 0 < len(events) <= MAX_EVENTS
+    base = endpoint()
+    client = ArchetypeAI(os.environ["ATAI_API_KEY"], api_endpoint=base, client="agent_skills", num_retries=tries)
     body = json.dumps({"model": MODEL, "inputs": [{"events": events}], "readout": readout}).encode()
-    req = urllib.request.Request(
-        endpoint() + "/inference/signals/embeddings", body,
-        {"Authorization": f"Bearer {os.environ['ATAI_API_KEY']}", "Content-Type": "application/json"})
-    for attempt in range(tries):
-        try:
-            r = json.load(urllib.request.urlopen(req, timeout=300, context=SSL))
-            return np.array([d["embedding"] for d in sorted(r["data"], key=lambda d: d["index"])],
-                            dtype=np.float32)
-        except urllib.error.HTTPError as e:
-            msg = e.read().decode()[:500]
-            if e.code not in RETRY or attempt == tries - 1:
-                raise RuntimeError(f"HTTP {e.code}: {msg}") from None
-        except (urllib.error.URLError, TimeoutError):
-            if attempt == tries - 1:
-                raise
-        time.sleep(2 ** attempt)
+    try:
+        r = client.requests_post(f"{base}/inference/signals/embeddings", data_payload=body,
+                                 additional_headers={"Content-Type": "application/json"}, idempotent=True)
+    except ApiError as e:
+        raise RuntimeError(str(e)[:500]) from None
+    return np.array([d["embedding"] for d in sorted(r["data"], key=lambda d: d["index"])], dtype=np.float32)
